@@ -18,10 +18,10 @@ jobs:
           # Removed --delete to protect local-only files on the VPS
           # Files/folders to never overwrite or touch on the VPS. The action has
           # no exclude input, so they go in switches (run through sh -c, hence
-          # the quotes). robots.txt is included first because the site serves it.
+          # the quotes). site/robots.txt is included first because the site serves it.
           switches: >-
             -avzr
-            --include='/robots.txt'
+            --include='/site/robots.txt'
             --exclude='.git/'
             --exclude='.github/'
             --exclude='node_modules/'
