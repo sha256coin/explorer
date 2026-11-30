@@ -1,0 +1,34 @@
+# S256 Block Explorer
+
+> The public block explorer of S256 (SHA256Coin), an open-source proof-of-work cryptocurrency that uses Bitcoin's SHA-256 algorithm with 20-minute blocks, an 84 million total supply, a 100-coin block reward and a 16-year halving. The explorer shows blocks, transactions, addresses, the mempool, rich list, charts and the peer network, and offers a free read-only JSON API. It is for technical and informational purposes only; nothing here is financial advice.
+
+Key facts:
+- Addresses start with `S` (legacy), `8` (script) or `s21q...` (bech32, prefix `s2`). Network port 25256.
+- Data comes from an S256 Core node and is stored in MongoDB; the page footer and `/api/network-health` show whether the node and the indexer are in sync.
+- The API is public and rate limited. Please cache responses and avoid polling faster than once per few seconds.
+
+## Pages
+
+- [Home](https://explorer.sha256coin.eu/): latest blocks and transactions, network statistics, search by block height, block hash, transaction id or address.
+- [Charts](https://explorer.sha256coin.eu/charts.html): hashrate, difficulty, transactions and other history.
+- [Holders](https://explorer.sha256coin.eu/holders.html): richest addresses and supply distribution.
+- [Mempool](https://explorer.sha256coin.eu/mempool.html): unconfirmed transactions.
+- [Transactions](https://explorer.sha256coin.eu/transactions.html): recent transactions.
+- [Peers](https://explorer.sha256coin.eu/peers.html) and [Node map](https://explorer.sha256coin.eu/nodemap.html): connected nodes by version and location.
+- [API documentation](https://explorer.sha256coin.eu/api.html): all endpoints with examples.
+
+## API (JSON, GET, no key needed)
+
+- `/api/getblockcount`, `/api/getdifficulty`, `/api/getnetworkhashps`, `/api/getinfo`, `/api/blockchain-info`: chain status.
+- `/api/supply`: circulating supply.
+- `/api/block/{height or hash}`, `/api/blocks/recent/{count}`, `/api/tx/{txid}`, `/api/transactions/recent/{count}`, `/api/address/{address}/txs`: blocks, transactions and addresses.
+- `/api/holders`, `/api/mempool`, `/api/peers`, `/api/charts/{metric}`, `/api/stats/history`, `/api/network-health`, `/api/health`.
+- `/api/search/{query}`: resolve a height, hash, txid or address.
+- `/ext/gettx/{txid}`, `/ext/getaddresstxs/{address}/{start}/{limit}`: compatibility endpoints for older explorer clients.
+
+## Related
+
+- [S256 website](https://sha256coin.eu/): overview, whitepaper, mining guide, downloads, faucet.
+- [Web wallet](https://sha256coin.eu/web-wallet/) and [S256 wallet for Android](https://play.google.com/store/apps/details?id=eu.sha256coin.s256_wallet)
+- [Source code](https://github.com/sha256coin): node, explorer, wallets, faucet and website.
+- Contact: info@sha256coin.eu, contact@sha256coin.eu
