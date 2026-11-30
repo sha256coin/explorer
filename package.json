@@ -2,15 +2,15 @@
   "name": "s256-block-explorer",
   "version": "2.0.0",
   "description": "Block Explorer for S256 (SHA256 Coin) with MongoDB",
-  "main": "server-mongodb.js",
+  "main": "app/server-mongodb.js",
   "scripts": {
-    "start": "node server-mongodb.js",
-    "dev": "nodemon server-mongodb.js",
-    "sync": "node sync.js",
-    "sync:dev": "nodemon sync.js",
-    "pm2:start": "pm2 start ecosystem.config.js",
-    "pm2:stop": "pm2 stop ecosystem.config.js",
-    "pm2:restart": "pm2 restart ecosystem.config.js"
+    "start": "node app/server-mongodb.js",
+    "dev": "nodemon app/server-mongodb.js",
+    "sync": "node app/sync.js",
+    "sync:dev": "nodemon app/sync.js",
+    "pm2:start": "pm2 start app/ecosystem.config.js",
+    "pm2:stop": "pm2 stop app/ecosystem.config.js",
+    "pm2:restart": "pm2 restart app/ecosystem.config.js"
   },
   "keywords": [
     "s256",

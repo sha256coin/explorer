@@ -6,17 +6,17 @@
     <meta name="description" content="A world map of S256 network nodes, with node count, countries and versions." />
     <meta property="og:title" content="Node Map - S256 Block Explorer" />
     <meta property="og:description" content="A world map of S256 network nodes, with node count, countries and versions." />
-    <meta property="og:image" content="https://explorer.sha256coin.eu/static/images/og-explorer-2026.png" />
+    <meta property="og:image" content="https://explorer.sha256coin.eu/img/og-explorer-2026.png" />
     <meta property="og:url" content="https://explorer.sha256coin.eu/nodemap.html" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Node Map - S256 Block Explorer" />
     <meta name="twitter:description" content="A world map of S256 network nodes, with node count, countries and versions." />
-    <meta name="twitter:image" content="https://explorer.sha256coin.eu/static/images/og-explorer-2026.png" />
+    <meta name="twitter:image" content="https://explorer.sha256coin.eu/img/og-explorer-2026.png" />
     <title>Node Map - S256 Block Explorer</title>
-    <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
-    <link rel="stylesheet" href="/styles.css?v=18" />
-    <link rel="stylesheet" href="/static/leaflet.css" />
+    <link rel="icon" type="image/x-icon" href="/img/favicon.ico" />
+    <link rel="stylesheet" href="/css/styles.css?v=19" />
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
     <style>
       .map-container {
         max-width: 1600px;
@@ -286,14 +286,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css" />
-    <link rel="stylesheet" href="/theme.css?v=4" />
+    <link rel="stylesheet" href="/css/theme.css?v=6" />
     <script>try{document.documentElement.setAttribute("data-theme",localStorage.getItem("theme")||"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
   </head>
   <body>
     <nav class="navbar">
       <div class="container">
         <div class="nav-brand">
-          <a href="/" class="brand-link"><img src="/static/images/s256_logo_200x200.png" alt="" class="brand-mark" width="34" height="34" /><span class="logo">S256</span></a>
+          <a href="/" class="brand-link"><img src="/img/s256_logo_200x200.png" alt="" class="brand-mark" width="34" height="34" /><span class="logo">S256</span></a>
           <span class="tagline">Block Explorer</span>
         </div>
         <button class="hamburger" id="hamburger" aria-label="Toggle menu">
@@ -511,7 +511,7 @@
       </div>
     </div>
 
-    <script src="/static/leaflet.js"></script>
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <script>
       const API_BASE = window.location.origin;
       let map;

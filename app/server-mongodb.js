@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
 const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
@@ -212,11 +212,29 @@ app.use(express.json({ limit: "10mb" }));
 
 // Only the site/ folder is ever served (pages, css, js, images). Server code,
 // models, .env and everything else stay outside it.
-const SITE_DIR = path.join(__dirname, "site");
+const SITE_DIR = path.join(__dirname, "..", "site");
 
-// The home page reads /COIN_SUPPLY.txt; the same file is kept in site/public.
+// Old asset URLs (cached pages, external hotlinks) keep working after the move
+// into css/, js/, img/ and vendor/.
+const LEGACY_ASSETS = {
+  "/styles.css": "css/styles.css",
+  "/theme.css": "css/theme.css",
+  "/script.js": "js/script.js",
+  "/static/leaflet.js": "vendor/leaflet/leaflet.js",
+  "/static/leaflet.css": "vendor/leaflet/leaflet.css",
+  "/static/favicon.ico": "img/favicon.ico",
+  "/static/images/og-explorer-2026.png": "img/og-explorer-2026.png",
+  "/static/images/s256_logo_200x200.png": "img/s256_logo_200x200.png",
+  "/public/s256_brand.png": "img/s256_brand.png",
+  "/public/COIN_SUPPLY": "data/COIN_SUPPLY",
+};
+for (const [url, file] of Object.entries(LEGACY_ASSETS)) {
+  app.get(url, (req, res) => res.sendFile(path.join(SITE_DIR, file)));
+}
+
+// The home page reads /COIN_SUPPLY.txt (plain text).
 app.get("/COIN_SUPPLY.txt", (req, res) => {
-  res.type("text/plain").sendFile(path.join(SITE_DIR, "public", "COIN_SUPPLY"));
+  res.type("text/plain").sendFile(path.join(SITE_DIR, "data", "COIN_SUPPLY"));
 });
 
 app.use(
