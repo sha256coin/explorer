@@ -3,7 +3,7 @@
 A modern, high-performance block explorer for the S256 (SHA256 Coin) blockchain with MongoDB backend.
 
 <p align="center">
-  <img src="public/s256_brand.png" alt="S256 Block Explorer" width="128">
+  <img src="site/img/s256_brand.png" alt="S256 Block Explorer" width="128">
 </p>
 
 <p align="center">
