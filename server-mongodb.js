@@ -172,6 +172,10 @@ app.use((req, res, next) => {
     "server-mongodb.js",
     "ecosystem.config.js",
     "models",
+    "server.js", // the old simple server, not used in production
+    ".bak", // backup copies
+    ".mapbackup",
+    ".log",
   ];
 
   const requestedPath = req.path.toLowerCase();
