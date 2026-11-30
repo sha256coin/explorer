@@ -210,9 +210,17 @@ if (CORS_ORIGINS) {
 }
 app.use(express.json({ limit: "10mb" }));
 
-// Only serve specific static files (HTML, CSS, JS for frontend)
+// Only the site/ folder is ever served (pages, css, js, images). Server code,
+// models, .env and everything else stay outside it.
+const SITE_DIR = path.join(__dirname, "site");
+
+// The home page reads /COIN_SUPPLY.txt; the same file is kept in site/public.
+app.get("/COIN_SUPPLY.txt", (req, res) => {
+  res.type("text/plain").sendFile(path.join(SITE_DIR, "public", "COIN_SUPPLY"));
+});
+
 app.use(
-  express.static(path.join(__dirname), {
+  express.static(SITE_DIR, {
     dotfiles: "deny", // Block all dotfiles (.env, .git, etc.)
     index: ["index.html"],
   }),
@@ -2141,7 +2149,7 @@ app.get("/ext/gettx/:txid", async (req, res) => {
 
 // Serve the main page
 app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.sendFile(path.join(SITE_DIR, "index.html"));
 });
 
 // Handle favicon (prevent 404)
@@ -2156,7 +2164,7 @@ app.get("*", (req, res) => {
   if (req.path.startsWith("/api/")) {
     return res.status(404).json({ error: "API endpoint not found" });
   }
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.sendFile(path.join(SITE_DIR, "index.html"));
 });
 
 // Global error handler

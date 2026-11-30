@@ -166,16 +166,6 @@ npm run pm2:stop
 npm run pm2:restart
 ```
 
-### Option 3: Simple Version (No MongoDB)
-
-If you don't want to use MongoDB, you can run the simple version:
-
-```bash
-npm run start:simple
-```
-
-This version queries RPC directly (slower, not recommended for production).
-
 ## Usage
 
 1. **View Blockchain Stats**: The top section shows real-time blockchain information
@@ -232,7 +222,7 @@ For production deployment:
 1. Use a process manager like PM2:
    ```bash
    npm install -g pm2
-   pm2 start server.js --name s256-explorer
+   pm2 start ecosystem.config.js
    pm2 save
    pm2 startup
    ```
@@ -248,3 +238,7 @@ MIT License - See LICENSE file for details
 ## Support
 
 For issues and questions, please open an issue on the project GitHub repository.
+
+## Folder layout
+
+Only `site/` is served to the public (pages, css, js, images). The server code (`server-mongodb.js`, `sync.js`, `models/`, `ecosystem.config.js`) and `.env` live outside it and cannot be fetched.
