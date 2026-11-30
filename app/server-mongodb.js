@@ -2200,8 +2200,9 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`S256 Block Explorer API running on http://localhost:${PORT}`);
+// Only nginx talks to this server, so listen on the loopback address only.
+app.listen(PORT, "127.0.0.1", () => {
+  console.log(`S256 Block Explorer API running on http://127.0.0.1:${PORT}`);
   console.log(`Connected to MongoDB`);
   console.log(`Make sure the sync service is running: npm run sync`);
 });
