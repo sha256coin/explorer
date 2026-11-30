@@ -228,6 +228,10 @@ const LEGACY_ASSETS = {
   "/static/images/s256_logo_200x200.png": "img/s256_logo_200x200.png",
   "/public/s256_brand.png": "img/s256_brand.png",
   "/public/COIN_SUPPLY": "data/COIN_SUPPLY",
+  // crawler files (robots, llms, sitemap) live in static/ but are requested from the root
+  "/robots.txt": "static/robots.txt",
+  "/llms.txt": "static/llms.txt",
+  "/sitemap.xml": "static/sitemap.xml",
 };
 for (const [url, file] of Object.entries(LEGACY_ASSETS)) {
   app.get(url, (req, res) => res.sendFile(path.join(SITE_DIR, file)));

@@ -241,4 +241,4 @@ For issues and questions, please open an issue on the project GitHub repository.
 
 ## Folder layout
 
-Only `site/` is served to the public (pages, css, js, images). Server code lives in `app/` (`server-mongodb.js`, `sync.js`, `models/`, `ecosystem.config.js`); `.env`, `package.json` and `node_modules/` stay in the project root. None of it can be fetched. Inside `site/`: pages, `css/`, `js/`, `img/`, `vendor/leaflet/`, `data/`.
+Only `site/` is served to the public (pages, css, js, images). Server code lives in `app/` (`server-mongodb.js`, `sync.js`, `models/`, `ecosystem.config.js`); `.env`, `package.json` and `node_modules/` stay in the project root. None of it can be fetched. Inside `site/`: pages, `css/`, `js/`, `img/`, `vendor/leaflet/`, `data/`, `static/` (robots.txt, llms.txt, sitemap.xml, served from the root).
