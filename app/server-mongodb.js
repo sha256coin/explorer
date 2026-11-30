@@ -220,6 +220,7 @@ const LEGACY_ASSETS = {
   "/styles.css": "css/styles.css",
   "/theme.css": "css/theme.css",
   "/script.js": "js/script.js",
+  "/favicon.ico": "img/favicon.ico",
   "/static/leaflet.js": "vendor/leaflet/leaflet.js",
   "/static/leaflet.css": "vendor/leaflet/leaflet.css",
   "/static/favicon.ico": "img/favicon.ico",
@@ -2170,19 +2171,22 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(SITE_DIR, "index.html"));
 });
 
-// Handle favicon (prevent 404)
-app.get("/favicon.ico", (req, res) => {
-  res.status(204).end(); // No content
+// Client-side routes: the home page reads the id from the URL and shows the
+// block, transaction or address. Only these paths fall back to index.html.
+app.get(/^\/(block|tx|address)\/[^/]+\/?$/, (req, res) => {
+  res.sendFile(path.join(SITE_DIR, "index.html"));
 });
 
-// Catch-all route: serve index.html for any non-API route
-// This enables client-side routing for URLs like /block/:hash
+// Everything else that is not a file or an API route is a real 404, so
+// missing pages and assets are not answered with the home page and a 200.
 app.get("*", (req, res) => {
-  // Don't catch API routes (they're already handled above)
-  if (req.path.startsWith("/api/")) {
+  if (req.path.startsWith("/api/") || req.path.startsWith("/ext/")) {
     return res.status(404).json({ error: "API endpoint not found" });
   }
-  res.sendFile(path.join(SITE_DIR, "index.html"));
+  if (path.extname(req.path)) {
+    return res.status(404).type("text/plain").send("Not found");
+  }
+  res.status(404).sendFile(path.join(SITE_DIR, "404.html"));
 });
 
 // Global error handler
