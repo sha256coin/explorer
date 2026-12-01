@@ -453,7 +453,7 @@ function renderPagination() {
         return '<span class="page-ellipsis">...</span>';
       }
       const isActive = page === currentPage;
-      return `<button class="btn-page-num${isActive ? " active" : ""}" onclick="goToPage(${page})">${page}</button>`;
+      return `<button class="btn-page-num${isActive ? " active" : ""}" data-action="goToPage" data-args="${daArgs(page)}">${page}</button>`;
     })
     .join("");
 
@@ -562,9 +562,7 @@ async function showBlockDetails(hashOrHeight) {
           ? `
       <div class="detail-row">
         <div class="detail-label">Previous Block:</div>
-        <div class="detail-value clickable" onclick="showBlockDetails('${
-          block.previousblockhash
-        }')">${truncateHash(block.previousblockhash)}</div>
+        <div class="detail-value clickable" data-action="showBlockDetails" data-args="${daArgs(block.previousblockhash)}">${truncateHash(block.previousblockhash)}</div>
       </div>
       `
           : ""
@@ -574,9 +572,7 @@ async function showBlockDetails(hashOrHeight) {
           ? `
       <div class="detail-row">
         <div class="detail-label">Next Block:</div>
-        <div class="detail-value clickable" onclick="showBlockDetails('${
-          block.nextblockhash
-        }')">${truncateHash(block.nextblockhash)}</div>
+        <div class="detail-value clickable" data-action="showBlockDetails" data-args="${daArgs(block.nextblockhash)}">${truncateHash(block.nextblockhash)}</div>
       </div>
       `
           : ""
@@ -588,9 +584,7 @@ async function showBlockDetails(hashOrHeight) {
             ${block.tx
               .map(
                 (tx, index) => `
-              <div class="tx-item" onclick="showTransactionModal('${
-                tx.txid || tx
-              }')">
+              <div class="tx-item" data-action="showTransactionModal" data-args="${daArgs(tx.txid || tx)}">
                 ${index + 1}. ${truncateHash(tx.txid || tx)}
               </div>
             `,
@@ -638,9 +632,7 @@ async function showTransactionDetails(txid) {
       </div>
       <div class="detail-row">
         <div class="detail-label">Block Hash:</div>
-        <div class="detail-value clickable" onclick="showBlockDetails('${
-          tx.blockhash
-        }')">${truncateHash(tx.blockhash)}</div>
+        <div class="detail-value clickable" data-action="showBlockDetails" data-args="${daArgs(tx.blockhash)}">${truncateHash(tx.blockhash)}</div>
       </div>
       <div class="detail-row">
         <div class="detail-label">Block Height:</div>
@@ -713,7 +705,7 @@ async function showTransactionDetails(txid) {
               ${hasAddress ? `<div class="tx-io-address"><strong>From Address:</strong> ${input.prevout.scriptPubKey.address}</div>` : ""}
               ${hasValue ? `<div class="tx-io-amount"><strong>Amount:</strong> <span class="amount-highlight">${input.prevout.value.toFixed(8)} S256</span></div>` : ""}
               <div class="tx-io-reference">
-                <strong>Source:</strong> <span class="detail-value clickable" onclick="showTransactionModal('${input.txid}')">${truncateHash(input.txid)}</span> [Output #${input.vout !== undefined ? input.vout : "N/A"}]
+                <strong>Source:</strong> <span class="detail-value clickable" data-action="showTransactionModal" data-args="${daArgs(input.txid)}">${truncateHash(input.txid)}</span> [Output #${input.vout !== undefined ? input.vout : "N/A"}]
               </div>
             </div>`;
             })
@@ -789,9 +781,7 @@ async function showTransactionModal(txid) {
       </div>
       <div class="detail-row">
         <div class="detail-label">Block Hash:</div>
-        <div class="detail-value clickable" onclick="closeTxModal(); showBlockDetails('${
-          tx.blockhash
-        }')">${truncateHash(tx.blockhash)}</div>
+        <div class="detail-value clickable" data-action="closeTxModal;showBlockDetails" data-args="${daArgs([], [tx.blockhash])}">${truncateHash(tx.blockhash)}</div>
       </div>
       <div class="detail-row">
         <div class="detail-label">Block Height:</div>
@@ -864,7 +854,7 @@ async function showTransactionModal(txid) {
               ${hasAddress ? `<div class="tx-io-address"><strong>From Address:</strong> ${input.prevout.scriptPubKey.address}</div>` : ""}
               ${hasValue ? `<div class="tx-io-amount"><strong>Amount:</strong> <span class="amount-highlight">${input.prevout.value.toFixed(8)} S256</span></div>` : ""}
               <div class="tx-io-reference">
-                <strong>Source:</strong> <span class="detail-value clickable" onclick="closeTxModal(); showTransactionDetails('${input.txid}')">${truncateHash(input.txid)}</span> [Output #${input.vout !== undefined ? input.vout : "N/A"}]
+                <strong>Source:</strong> <span class="detail-value clickable" data-action="closeTxModal;showTransactionDetails" data-args="${daArgs([], [input.txid])}">${truncateHash(input.txid)}</span> [Output #${input.vout !== undefined ? input.vout : "N/A"}]
               </div>
             </div>`;
             })
@@ -967,10 +957,10 @@ async function showAddressDetails(address) {
         <div class="address-display">
           <div class="address-hash">${data.address}</div>
           <div class="address-actions">
-            <button class="btn-action" onclick="copyAddress('${data.address}')">
+            <button class="btn-action" data-action="copyAddress" data-args="${daArgs(data.address)}">
               <span>📋</span> Copy
             </button>
-            <button class="btn-action" onclick="showQRModal('${data.address}')">
+            <button class="btn-action" data-action="showQRModal" data-args="${daArgs(data.address)}">
               <span>📱</span> Show QR Code
             </button>
           </div>
@@ -1018,14 +1008,14 @@ async function showAddressDetails(address) {
           <h3>Transaction History</h3>
           <div class="tx-header-controls">
             <div class="tx-filter-controls">
-              <button class="filter-btn active" onclick="filterTransactions('all', '${data.address}')">All</button>
-              <button class="filter-btn" onclick="filterTransactions('recent', '${data.address}')">Recent</button>
+              <button class="filter-btn active" data-action="filterTransactions" data-args="${daArgs('all', data.address)}">All</button>
+              <button class="filter-btn" data-action="filterTransactions" data-args="${daArgs('recent', data.address)}">Recent</button>
             </div>
             <div class="tx-export-controls">
-              <button class="export-btn" onclick="exportToCSV('${data.address}')" title="Export to CSV">
+              <button class="export-btn" data-action="exportToCSV" data-args="${daArgs(data.address)}" title="Export to CSV">
                 <span>📊</span> CSV
               </button>
-              <button class="export-btn" onclick="exportToPDF('${data.address}')" title="Generate PDF Report">
+              <button class="export-btn" data-action="exportToPDF" data-args="${daArgs(data.address)}" title="Generate PDF Report">
                 <span>📄</span> PDF
               </button>
             </div>
@@ -1196,7 +1186,7 @@ function renderTransactionPage(address) {
           : '<span class="tx-badge tx-badge-out">OUT</span>';
 
       return `
-          <tr onclick="showTransactionModal('${tx.txid}')">
+          <tr data-action="showTransactionModal" data-args="${daArgs(tx.txid)}">
             <td class="tx-hash-col">${truncateHash(tx.txid)}</td>
             <td>${tx.blockheight || "Pending"}</td>
             <td>${tx.time || tx.blocktime ? formatTime(tx.time || tx.blocktime) : "Pending"}</td>
@@ -1233,7 +1223,7 @@ function renderTxPagination(totalPages, currentPage, address) {
 
   // Previous button
   if (currentPage > 1) {
-    paginationHTML += `<button class="page-btn" onclick="goToTxPage(${currentPage - 1}, '${address}')">Previous</button>`;
+    paginationHTML += `<button class="page-btn" data-action="goToTxPage" data-args="${daArgs(currentPage - 1, address)}">Previous</button>`;
   } else {
     paginationHTML += `<button class="page-btn disabled" disabled>Previous</button>`;
   }
@@ -1248,7 +1238,7 @@ function renderTxPagination(totalPages, currentPage, address) {
   }
 
   if (startPage > 1) {
-    paginationHTML += `<button class="page-btn" onclick="goToTxPage(1, '${address}')">1</button>`;
+    paginationHTML += `<button class="page-btn" data-action="goToTxPage" data-args="${daArgs(1, address)}">1</button>`;
     if (startPage > 2) {
       paginationHTML += `<span class="page-ellipsis">...</span>`;
     }
@@ -1256,19 +1246,19 @@ function renderTxPagination(totalPages, currentPage, address) {
 
   for (let i = startPage; i <= endPage; i++) {
     const activeClass = i === currentPage ? "active" : "";
-    paginationHTML += `<button class="page-btn ${activeClass}" onclick="goToTxPage(${i}, '${address}')">${i}</button>`;
+    paginationHTML += `<button class="page-btn ${activeClass}" data-action="goToTxPage" data-args="${daArgs(i, address)}">${i}</button>`;
   }
 
   if (endPage < totalPages) {
     if (endPage < totalPages - 1) {
       paginationHTML += `<span class="page-ellipsis">...</span>`;
     }
-    paginationHTML += `<button class="page-btn" onclick="goToTxPage(${totalPages}, '${address}')">${totalPages}</button>`;
+    paginationHTML += `<button class="page-btn" data-action="goToTxPage" data-args="${daArgs(totalPages, address)}">${totalPages}</button>`;
   }
 
   // Next button
   if (currentPage < totalPages) {
-    paginationHTML += `<button class="page-btn" onclick="goToTxPage(${currentPage + 1}, '${address}')">Next</button>`;
+    paginationHTML += `<button class="page-btn" data-action="goToTxPage" data-args="${daArgs(currentPage + 1, address)}">Next</button>`;
   } else {
     paginationHTML += `<button class="page-btn disabled" disabled>Next</button>`;
   }
@@ -1825,10 +1815,10 @@ function exportToPDF(address) {
       </div>
 
       <div class="no-print" style="text-align: center; margin-top: 30px;">
-        <button onclick="window.print()" style="padding: 10px 30px; background: #a85f00; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer;">
+        <button id="report-print" style="padding: 10px 30px; background: #a85f00; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer;">
           Print / Save as PDF
         </button>
-        <button onclick="window.close()" style="padding: 10px 30px; background: #666; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; margin-left: 10px;">
+        <button id="report-close" style="padding: 10px 30px; background: #666; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; margin-left: 10px;">
           Close
         </button>
       </div>
@@ -1837,6 +1827,14 @@ function exportToPDF(address) {
   `);
 
   printWindow.document.close();
+
+  // The report window inherits this page's CSP, so no inline onclick there
+  printWindow.document
+    .getElementById("report-print")
+    .addEventListener("click", () => printWindow.print());
+  printWindow.document
+    .getElementById("report-close")
+    .addEventListener("click", () => printWindow.close());
 
   showNotification("PDF report opened in new window", "success");
 }

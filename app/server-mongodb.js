@@ -84,14 +84,10 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: [
-          "'self'",
-          "'unsafe-inline'",
-          "'unsafe-eval'",
-          "https://cdn.jsdelivr.net",
-          "https://unpkg.com",
-        ],
-        scriptSrcAttr: ["'unsafe-inline'"],
+        // No inline scripts, inline handlers or eval: pages load their code from
+        // /js/*.js and handle clicks through data-action (js/actions.js).
+        scriptSrc: ["'self'", "https://cdn.jsdelivr.net"],
+        scriptSrcAttr: ["'none'"],
         styleSrc: [
           "'self'",
           "'unsafe-inline'",
