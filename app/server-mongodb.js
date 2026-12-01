@@ -1492,13 +1492,33 @@ async function fetchNestexPrice() {
     if (!(price > 0)) return null;
     const old = parseFloat(t.oldltp24h);
     const volume = parseFloat(t.target_volume);
+    const liquidity = parseFloat(t.liquidity);
+    // Market cap = price x circulating supply (same schedule as /api/supply).
+    let cap = null;
+    try {
+      const latestStats = await Stats.findOne().sort({ timestamp: -1 });
+      if (latestStats && latestStats.blocks > 0) {
+        let supply = 0;
+        let block = 0;
+        let reward = 100;
+        while (block < latestStats.blocks) {
+          const next = Math.min(block + 420000, latestStats.blocks);
+          supply += (next - block) * reward;
+          block = next;
+          reward /= 2;
+        }
+        cap = price * supply;
+      }
+    } catch (error) {
+      console.error("Error calculating market cap:", error.message);
+    }
     // No lastTraded: this is a live price (clients show lastTraded as "not live").
     return {
       name: "SHA256COIN",
       price,
       volume: Number.isFinite(volume) ? volume : null,
-      cap: null,
-      liquidity: null,
+      cap,
+      liquidity: Number.isFinite(liquidity) ? liquidity : null,
       change24h: old > 0 ? (price / old - 1) * 100 : null,
     };
   } catch (error) {
