@@ -1473,6 +1473,40 @@ async function fetchLastTradedPrice(apiKey) {
   return null;
 }
 
+// TEMPORARY: Live Coin Watch has not picked up the NestEx market yet and shows
+// a stale price, so /api/price reads NestEx first (same JSON shape as before,
+// the published "source: Live Coin Watch" wording stays). If NestEx fails, the
+// Live Coin Watch path below runs as before. Set to false to go back to
+// Live Coin Watch only, once it shows the NestEx price.
+const USE_NESTEX_PRICE = true;
+
+async function fetchNestexPrice() {
+  try {
+    const response = await axios.get("https://api.nestex.one/cg/tickers", {
+      timeout: 5000,
+    });
+    const t = Array.isArray(response.data)
+      ? response.data.find((x) => x.ticker_id === "S256_USDT")
+      : null;
+    const price = parseFloat(t?.last_price);
+    if (!(price > 0)) return null;
+    const old = parseFloat(t.oldltp24h);
+    const volume = parseFloat(t.target_volume);
+    // No lastTraded: this is a live price (clients show lastTraded as "not live").
+    return {
+      name: "SHA256COIN",
+      price,
+      volume: Number.isFinite(volume) ? volume : null,
+      cap: null,
+      liquidity: null,
+      change24h: old > 0 ? (price / old - 1) * 100 : null,
+    };
+  } catch (error) {
+    console.error("Error getting price from NestEx:", error.message);
+    return null;
+  }
+}
+
 // Get S256 price from Live Coin Watch
 app.get("/api/price", async (req, res) => {
   try {
@@ -1480,6 +1514,14 @@ app.get("/api/price", async (req, res) => {
     // Check if cache is still valid
     if (priceCache.data && now - priceCache.timestamp < PRICE_CACHE_TTL) {
       return res.json(priceCache.data);
+    }
+
+    if (USE_NESTEX_PRICE) {
+      const nestex = await fetchNestexPrice();
+      if (nestex) {
+        priceCache = { data: nestex, timestamp: now };
+        return res.json(nestex);
+      }
     }
 
     const LCW_API_KEY = process.env.LCW_API_KEY;
@@ -1530,6 +1572,17 @@ app.get("/api/price", async (req, res) => {
         customPriceData.price = last.rate;
         customPriceData.lastTraded = last.date;
       }
+    }
+
+    // No usable price this time (LCW sent rate: null and the history lookup
+    // failed or was empty): keep serving the last good price instead of
+    // caching null, and look again in 30 s rather than after the full TTL.
+    if (!(customPriceData.price > 0) && priceCache.data?.price > 0) {
+      priceCache = {
+        data: priceCache.data,
+        timestamp: now - PRICE_CACHE_TTL + 30 * 1000,
+      };
+      return res.json(priceCache.data);
     }
 
     // Update cache
