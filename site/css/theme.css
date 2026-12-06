@@ -857,11 +857,11 @@ tbody tr:active { transform: none; }
   padding: 3rem 0 0;
 }
 
-/* ── 4-column grid ── */
+/* ── 5-column grid (same as the website footer) ── */
 .site-footer .footer-grid {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 1fr;
-  gap: 2rem 3rem;
+  grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+  gap: 2rem 2rem;
   padding-bottom: 2.5rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
