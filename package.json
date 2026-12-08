@@ -10,7 +10,8 @@
     "sync:dev": "nodemon app/sync.js",
     "pm2:start": "pm2 start app/ecosystem.config.js",
     "pm2:stop": "pm2 stop app/ecosystem.config.js",
-    "pm2:restart": "pm2 restart app/ecosystem.config.js"
+    "pm2:restart": "pm2 restart app/ecosystem.config.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [
     "s256",

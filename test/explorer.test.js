@@ -1,0 +1,327 @@
+// End-to-end tests: the real app/sync.js fills a throwaway MongoDB database
+// from a fake node (test/helpers/fakeNode.js), then the real
+// app/server-mongodb.js serves it. Both run as their own processes with
+// test/helpers/noOutsideNetwork.js loaded, so nothing reaches NestEx, Live
+// Coin Watch or any other outside host.
+//
+// Needs a MongoDB (7.0, like the server): TEST_MONGODB_URI=mongodb://127.0.0.1:27117
+// Each run uses its own database and drops it afterwards.
+//
+// API answers are compared with test/golden/api.json. After a deliberate
+// change, record them again with RECORD_GOLDEN=1 and review the diff.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const mongoose = require('mongoose');
+const { startFakeNode, ADDRESSES, sha } = require('./helpers/fakeNode');
+
+const ROOT = path.join(__dirname, '..');
+const GOLDEN = path.join(__dirname, 'golden', 'api.json');
+const BLOCKER = path.join(__dirname, 'helpers', 'noOutsideNetwork.js');
+
+const BASE_URI = process.env.TEST_MONGODB_URI;
+if (!BASE_URI) {
+  throw new Error('Set TEST_MONGODB_URI (e.g. mongodb://127.0.0.1:27117) to a MongoDB the tests may use');
+}
+const DB_URI = `${BASE_URI.replace(/\/+$/, '')}/s256explorer_test_${process.pid}`;
+
+let node;
+let server;
+let serverLog = '';
+let base;
+const syncLogs = [];
+
+function freePort() {
+  return new Promise((resolve) => {
+    const probe = http.createServer().listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+// Every setting the explorer reads is set here, so a local .env never leaks in
+// (dotenv does not override variables that already exist, even empty ones).
+function env(port) {
+  return {
+    PATH: process.env.PATH,
+    PORT: String(port || 0),
+    MONGODB_URI: DB_URI,
+    RPC_USER: 'test',
+    RPC_PASSWORD: 'test',
+    RPC_HOST: '127.0.0.1',
+    RPC_PORT: String(node.port),
+    TRUST_PROXY: '1',
+    CORS_ORIGINS: '',
+    LCW_API_KEY: '',
+    NODE_ENV: 'test',
+  };
+}
+
+// Starts a process and resolves once `ready` shows up in its output.
+function run(script, port, ready) {
+  const child = spawn(process.execPath, ['--require', BLOCKER, path.join(ROOT, 'app', script)], {
+    cwd: ROOT,
+    env: env(port),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  return new Promise((resolve, reject) => {
+    const onData = (chunk) => {
+      log += chunk;
+      if (log.includes(ready)) resolve({ child, log: () => log });
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', (code) => reject(new Error(`${script} exited (${code}) before "${ready}":\n${log}`)));
+    setTimeout(() => reject(new Error(`${script} did not reach "${ready}":\n${log}`)), 30000);
+  });
+}
+
+// One pass of the real sync: start it, wait for its initial sync, stop it.
+async function syncOnce() {
+  const { child, log } = await run('sync.js', 0, 'Initial sync complete!');
+  await new Promise((resolve) => {
+    child.once('exit', resolve);
+    child.kill('SIGTERM');
+  });
+  syncLogs.push(log());
+}
+
+test.before(async () => {
+  node = await startFakeNode();
+  await mongoose.connect(DB_URI);
+
+  await syncOnce(); // chain with tip 5a
+  node.reorg(); // tip 5a is replaced by 5b
+  await syncOnce();
+
+  // The sync writes stats from its 30 s loop, which the tests do not wait for.
+  const Stats = require('../app/models/Stats');
+  await Stats.create({
+    blocks: 5,
+    difficulty: 2,
+    chainwork: '6'.padStart(64, '0'),
+    connections: 8,
+    networkhashps: 123456789,
+    mempoolsize: 1,
+    timestamp: new Date(Date.now() - 60 * 60 * 1000),
+  });
+
+  const port = await freePort();
+  base = `http://127.0.0.1:${port}`;
+  const started = await run('server-mongodb.js', port, 'running on');
+  server = started.child;
+  server.stdout.on('data', (c) => (serverLog += c));
+  server.stderr.on('data', (c) => (serverLog += c));
+  serverLog = started.log();
+  await new Promise((r) => setTimeout(r, 500)); // let it finish connecting to MongoDB
+});
+
+test.after(async () => {
+  if (server) server.kill();
+  if (mongoose.connection.readyState === 1) {
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  }
+  if (node) await node.close();
+});
+
+const get = (p, headers = {}) => fetch(base + p, { headers, redirect: 'manual' });
+const chain = () => node.chain;
+const PAYMENT = sha('payment-alice-bob');
+
+test('sync stores the chain, prevouts and a reorg', async () => {
+  const Block = require('../app/models/Block');
+  const Transaction = require('../app/models/Transaction');
+
+  const live = await Block.find({ isOrphan: false }).sort({ height: 1 }).lean();
+  assert.deepEqual(live.map((b) => b.height), [0, 1, 2, 3, 4, 5]);
+  assert.equal(live[5].hash, sha('block-5-b'));
+  assert.deepEqual(live[3].tx, [sha('coinbase-3-a'), PAYMENT]);
+
+  const orphan = await Block.findOne({ hash: sha('block-5-a') }).lean();
+  assert.equal(orphan.isOrphan, true);
+  assert.equal(orphan.confirmations, -1);
+  const orphanTx = await Transaction.findOne({ txid: sha('coinbase-5-a') }).lean();
+  assert.equal(orphanTx.isOrphan, true);
+
+  const payment = await Transaction.findOne({ txid: PAYMENT }).lean();
+  assert.equal(payment.blockheight, 3);
+  assert.equal(payment.vin[0].prevout.value, 100);
+  assert.equal(payment.vin[0].prevout.scriptPubKey.address, ADDRESSES.alice);
+  assert.equal(await Transaction.countDocuments(), 8);
+
+  assert.match(syncLogs[1], /Reorg detected at height 5/);
+  assert.deepEqual([...node.unknown], [], 'the fake node was asked for a method it does not know');
+});
+
+test('price comes from the fixed NestEx answer; nothing else leaves the machine', async () => {
+  const res = await get('/api/price');
+  assert.equal(res.status, 200);
+  const price = await res.json();
+  assert.equal(price.price, 0.0027);
+  assert.equal(price.liquidity, 248.9);
+  assert.ok(Math.abs(price.change24h - 50) < 1e-9);
+  assert.ok(Math.abs(price.cap - 0.0027 * 500) < 1e-12); // 5 blocks x 100 S256
+  assert.equal(price.lastTraded, undefined);
+
+  const outside = [...serverLog.matchAll(/\[test-network\] outside request: (\S+ \S+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(outside)], ['get api.nestex.one/cg/tickers']);
+  assert.ok(!syncLogs.join('').includes('[test-network]'), 'the sync tried to reach an outside host');
+});
+
+test('security headers, CORS and rate limit headers', async () => {
+  const page = await get('/');
+  const csp = page.headers.get('content-security-policy');
+  assert.match(csp, /script-src 'self' https:\/\/cdn\.jsdelivr\.net/);
+  assert.match(csp, /script-src-attr 'none'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(page.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains; preload');
+  assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(page.headers.get('x-powered-by'), null);
+  assert.match(page.headers.get('permissions-policy'), /camera=\(\)/);
+
+  const api = await get('/api/getblockcount', { origin: 'https://someone-else.example' });
+  assert.equal(api.headers.get('access-control-allow-origin'), '*');
+  assert.equal(api.headers.get('ratelimit-limit'), '1000');
+});
+
+test('server files are refused', async () => {
+  for (const p of ['/.env', '/package.json', '/package-lock.json', '/app/sync.js', '/app/server-mongodb.js',
+    '/app/models/Block.js', '/.git/config', '/logs/api-out-4.log']) {
+    const res = await get(p);
+    assert.ok([403, 404].includes(res.status), `${p} gave ${res.status}`);
+  }
+});
+
+// ---- Recorded answers --------------------------------------------------------
+
+const h = (n) => chain().blocks[n].hash;
+const REQUESTS = () => [
+  '/api/blockchain-info',
+  '/api/blocks/recent',
+  '/api/blocks/recent/3',
+  '/api/blocks/recent/2?page=2',
+  '/api/blocks/recent/abc',
+  '/api/transactions/recent',
+  '/api/transactions/recent/2',
+  '/api/block/3',
+  `/api/block/${h(3)}`,
+  '/api/block/3?verbose=true',
+  `/api/block/${sha('block-5-a')}`,
+  '/api/block/99',
+  '/api/block/3/transactions',
+  `/api/tx/${PAYMENT}`,
+  `/api/tx/${sha('coinbase-5-a')}`,
+  `/api/tx/${sha('nope')}`,
+  '/api/mempool',
+  '/api/search/3',
+  `/api/search/${h(2)}`,
+  `/api/search/${PAYMENT}`,
+  `/api/search/${ADDRESSES.alice}`,
+  '/api/search/nothing-here',
+  `/api/address/${ADDRESSES.alice}/txs`,
+  `/api/address/${ADDRESSES.alice}/txs?offset=1&limit=1`,
+  `/api/address/${ADDRESSES.bob}/txs`,
+  '/api/stats/history',
+  '/api/charts/hashrate',
+  '/api/charts/difficulty',
+  '/api/charts/transactions',
+  '/api/charts/blocksize',
+  '/api/charts/blocks',
+  '/api/charts/nope',
+  '/api/price',
+  '/api/health',
+  '/api/network-health',
+  '/api/getblockcount',
+  '/api/getdifficulty',
+  '/api/getnetworkhashps',
+  '/api/getinfo',
+  '/api/supply',
+  '/api/holders',
+  '/api/holders?limit=2',
+  `/api/holders/rank?address=${ADDRESSES.alice}`,
+  '/api/holders/rank?balance=50',
+  '/api/holders/rank',
+  '/api/peers',
+  `/ext/getaddresstxs/${ADDRESSES.alice}/0/10`,
+  `/ext/getaddresstxs/${ADDRESSES.bob}/0/1`,
+  `/ext/gettx/${PAYMENT}`,
+  `/ext/gettx/${sha('nope')}`,
+  '/api/nope',
+  '/ext/nope',
+  '/nope',
+  '/nope.js',
+  '/',
+  `/block/${h(3)}`,
+  `/tx/${PAYMENT}`,
+  `/address/${ADDRESSES.alice}`,
+  `/block/${h(3)}/extra`,
+  '/styles.css',
+  '/static/leaflet.js',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/COIN_SUPPLY.txt',
+  '/public/COIN_SUPPLY',
+];
+
+// Fields that differ on every run (database ids and write times).
+const RUN_FIELDS = new Set(['_id', '__v', 'createdAt', 'updatedAt']);
+function normalize(value) {
+  if (Array.isArray(value)) return value.map(normalize);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).filter(([k]) => !RUN_FIELDS.has(k)).map(([k, v]) => [k, normalize(v)]));
+  }
+  return value;
+}
+
+// Fields that depend on the current time (ages, "now" stamps, a warning that
+// quotes the age), per path: blanked, the rest is compared exactly.
+const NOW_FIELDS = {
+  '/api/stats/history': ['timestamp'],
+  '/api/charts/hashrate': ['timestamp'],
+  '/api/charts/difficulty': ['timestamp'],
+  '/api/health': ['blockAge', 'statsAge'],
+  '/api/network-health': ['blockAge', 'updated', 'time', 'message'],
+};
+function blank(value, keys) {
+  if (Array.isArray(value)) return value.map((v) => blank(v, keys));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, keys.includes(k) ? '<varies>' : blank(v, keys)]));
+  }
+  return value;
+}
+
+async function answer(p) {
+  const res = await get(p);
+  const type = (res.headers.get('content-type') || '').toLowerCase();
+  const text = await res.text();
+  let body;
+  if (type.startsWith('application/json')) body = blank(normalize(JSON.parse(text)), NOW_FIELDS[p] || []);
+  else body = { sha256: crypto.createHash('sha256').update(text).digest('hex'), bytes: Buffer.byteLength(text) };
+  return { status: res.status, type, body };
+}
+
+test('API answers match the recording', async (t) => {
+  const recorded = {};
+  for (const p of REQUESTS()) recorded[p] = await answer(p);
+
+  if (process.env.RECORD_GOLDEN) {
+    fs.mkdirSync(path.dirname(GOLDEN), { recursive: true });
+    fs.writeFileSync(GOLDEN, JSON.stringify(recorded, null, 2) + '\n');
+    t.diagnostic(`recorded ${Object.keys(recorded).length} answers to ${GOLDEN}`);
+    return;
+  }
+
+  const golden = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
+  assert.deepEqual(Object.keys(recorded).sort(), Object.keys(golden).sort(), 'the list of recorded requests changed');
+  for (const p of Object.keys(golden)) {
+    await t.test(p, () => assert.deepEqual(recorded[p], golden[p]));
+  }
+});
+
