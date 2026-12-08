@@ -152,7 +152,7 @@ async function syncBlock(height) {
           blockhash: blockHash,
           isOrphan: false, // Ensure it's not marked as orphan if we're re-syncing
         },
-        { upsert: true, new: true },
+        { upsert: true, returnDocument: "after" },
       );
 
       txids.push(txData.txid);
@@ -166,7 +166,7 @@ async function syncBlock(height) {
         tx: txids,
         isOrphan: false,
       },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     );
 
     console.log(`✅ Synced block ${height} (${txids.length} transactions)`);
