@@ -1468,10 +1468,11 @@ async function fetchLastTradedPrice(apiKey) {
 }
 
 // TEMPORARY: Live Coin Watch has not picked up the NestEx market yet and shows
-// a stale price, so /api/price reads NestEx first (same JSON shape as before,
+// a stale price, so /api/price reads NestEx only (same JSON shape as before,
 // the published "source: Live Coin Watch" wording stays). If NestEx fails, the
-// Live Coin Watch path below runs as before. Set to false to go back to
-// Live Coin Watch only, once it shows the NestEx price.
+// last NestEx price is kept and NestEx is asked again 30 s later; Live Coin
+// Watch is not asked, as its price would be the stale one. Set to false to go
+// back to Live Coin Watch only, once it shows the NestEx price.
 const USE_NESTEX_PRICE = true;
 
 async function fetchNestexPrice() {
@@ -1536,6 +1537,16 @@ app.get("/api/price", async (req, res) => {
         priceCache = { data: nestex, timestamp: now };
         return res.json(nestex);
       }
+      if (priceCache.data) {
+        priceCache = {
+          data: priceCache.data,
+          timestamp: now - PRICE_CACHE_TTL + 30 * 1000,
+        };
+        return res.json(priceCache.data);
+      }
+      return res
+        .status(503)
+        .json({ error: "Price information currently unavailable" });
     }
 
     const LCW_API_KEY = process.env.LCW_API_KEY;

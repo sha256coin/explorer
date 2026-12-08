@@ -21,11 +21,30 @@ const FIXED = {
   ],
 };
 
+// A test can steer one process through TEST_CONTROL_FILE: it writes JSON there
+// and sends SIGUSR2. { nestexDown: true } makes the NestEx answer fail, and
+// clockMs moves Date.now() forward (to get past the explorer's caches).
+let control = {};
+if (process.env.TEST_CONTROL_FILE) {
+  const fs = require('fs');
+  const read = () => {
+    control = JSON.parse(fs.readFileSync(process.env.TEST_CONTROL_FILE, 'utf8'));
+    process.stderr.write(`[test-control] ${JSON.stringify(control)}\n`);
+  };
+  read();
+  process.on('SIGUSR2', read);
+  const realNow = Date.now;
+  Date.now = () => realNow() + (control.clockMs || 0);
+}
+
 axios.defaults.adapter = async (config) => {
   const url = new URL(config.url, config.baseURL);
   if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return passThrough(config);
   const key = url.hostname + url.pathname;
   process.stderr.write(`[test-network] outside request: ${config.method} ${key}\n`);
+  if (key.startsWith('api.nestex.one/') && control.nestexDown) {
+    throw Object.assign(new Error('test: NestEx is down'), { config, code: 'ECONNABORTED' });
+  }
   if (FIXED[key]) {
     return { data: FIXED[key](config), status: 200, statusText: 'OK', headers: {}, config, request: {} };
   }

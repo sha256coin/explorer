@@ -63,10 +63,10 @@ function env(port) {
 }
 
 // Starts a process and resolves once `ready` shows up in its output.
-function run(script, port, ready) {
+function run(script, port, ready, extraEnv = {}) {
   const child = spawn(process.execPath, ['--require', BLOCKER, path.join(ROOT, 'app', script)], {
     cwd: ROOT,
-    env: env(port),
+    env: { ...env(port), ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -173,6 +173,64 @@ test('price comes from the fixed NestEx answer; nothing else leaves the machine'
   const outside = [...serverLog.matchAll(/\[test-network\] outside request: (\S+ \S+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(outside)], ['get api.nestex.one/cg/tickers']);
   assert.ok(!syncLogs.join('').includes('[test-network]'), 'the sync tried to reach an outside host');
+});
+
+// Runs its own server, so the clock it moves does not touch the other tests.
+test('when NestEx fails, the last NestEx price stays and Live Coin Watch is not asked', async () => {
+  const controlFile = path.join(require('node:os').tmpdir(), `explorer-test-control-${process.pid}.json`);
+  fs.writeFileSync(controlFile, JSON.stringify({ nestexDown: true }));
+  const port = await freePort();
+  // An LCW key is set, so a fallback to Live Coin Watch would show in the log.
+  const own = await run('server-mongodb.js', port, 'running on', {
+    TEST_CONTROL_FILE: controlFile,
+    LCW_API_KEY: 'test-key',
+  });
+  const steer = async (control) => {
+    fs.writeFileSync(controlFile, JSON.stringify(control));
+    const seen = own.log().length;
+    own.child.kill('SIGUSR2');
+    while (!own.log().slice(seen).includes('[test-control]')) await new Promise((r) => setTimeout(r, 20));
+  };
+  const price = async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/price`);
+    const body = await res.json();
+    await new Promise((r) => setTimeout(r, 100)); // let its stderr lines arrive
+    return { status: res.status, body };
+  };
+  const nestexCalls = () => own.log().split('outside request: get api.nestex.one/cg/tickers').length - 1;
+  const MIN = 60 * 1000;
+  try {
+    // Just started, NestEx down, nothing cached yet: no price rather than a stale one.
+    let r = await price();
+    assert.equal(r.status, 503);
+
+    await steer({});
+    r = await price();
+    assert.equal(r.status, 200);
+    assert.equal(r.body.price, 0.0027);
+
+    // The 5-minute cache has run out and NestEx is down: the last price stays.
+    await steer({ nestexDown: true, clockMs: 6 * MIN });
+    let calls = nestexCalls();
+    r = await price();
+    assert.equal(r.status, 200);
+    assert.equal(r.body.price, 0.0027);
+    assert.equal(nestexCalls(), calls + 1);
+
+    // NestEx is asked again only after 30 s.
+    await steer({ nestexDown: true, clockMs: 6 * MIN + 20 * 1000 });
+    calls = nestexCalls();
+    assert.equal((await price()).body.price, 0.0027);
+    assert.equal(nestexCalls(), calls);
+    await steer({ nestexDown: true, clockMs: 6 * MIN + 40 * 1000 });
+    assert.equal((await price()).body.price, 0.0027);
+    assert.equal(nestexCalls(), calls + 1);
+
+    assert.ok(!own.log().includes('livecoinwatch'), 'Live Coin Watch was asked');
+  } finally {
+    own.child.kill();
+    fs.rmSync(controlFile, { force: true });
+  }
 });
 
 test('security headers, CORS and rate limit headers', async () => {
