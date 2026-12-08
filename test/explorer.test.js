@@ -199,6 +199,16 @@ test('server files are refused', async () => {
   }
 });
 
+test('a malformed or oversized JSON body is a client error, not a 500', async () => {
+  const post = (body) => fetch(base + '/api/search/3', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body,
+  });
+  const bad = await post('{not json');
+  assert.equal(bad.status, 400);
+  const big = await post(JSON.stringify({ x: 'a'.repeat(11 * 1024 * 1024) }));
+  assert.equal(big.status, 413);
+});
+
 // ---- Recorded answers --------------------------------------------------------
 
 const h = (n) => chain().blocks[n].hash;

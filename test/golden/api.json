@@ -1974,7 +1974,7 @@
   },
   "/static/leaflet.js": {
     "status": 200,
-    "type": "application/javascript; charset=utf-8",
+    "type": "text/javascript; charset=utf-8",
     "body": {
       "sha256": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
       "bytes": 147552

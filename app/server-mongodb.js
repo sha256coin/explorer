@@ -1,4 +1,4 @@
-require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+require("dotenv").config({ path: require("path").join(__dirname, "..", ".env"), quiet: true });
 const express = require("express");
 const cors = require("cors");
 const axios = require("axios");
@@ -139,18 +139,16 @@ app.use((req, res, next) => {
 // Rate Limiting
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // Limit each IP to 1000 requests per windowMs (increased for browsing)
+  limit: 1000, // Limit each IP to 1000 requests per windowMs (increased for browsing)
   message: "Too many requests from this IP, please try again later.",
   standardHeaders: true,
   legacyHeaders: false,
-  validate: { trustProxy: false }, // Disable proxy validation warning
 });
 
 const searchLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 20, // Limit searches to 20 per minute
+  limit: 20, // Limit searches to 20 per minute
   message: "Too many search requests, please slow down.",
-  validate: { trustProxy: false }, // Disable proxy validation warning
 });
 
 // Apply rate limiting to API routes
@@ -300,7 +298,7 @@ app.get("/api/blockchain-info", async (req, res) => {
 });
 
 // Get recent blocks
-app.get("/api/blocks/recent/:count?", async (req, res) => {
+app.get("/api/blocks/recent{/:count}", async (req, res) => {
   try {
     const requestedCount = Number.parseInt(req.params.count || "10", 10);
     const count = Number.isFinite(requestedCount)
@@ -335,7 +333,7 @@ app.get("/api/blocks/recent/:count?", async (req, res) => {
 });
 
 // Get recent transactions
-app.get("/api/transactions/recent/:count?", async (req, res) => {
+app.get("/api/transactions/recent{/:count}", async (req, res) => {
   try {
     const requestedCount = Number.parseInt(req.params.count || "20", 10);
     const count = Number.isFinite(requestedCount)
@@ -2252,7 +2250,7 @@ app.get(/^\/(block|tx|address)\/[^/]+\/?$/, (req, res) => {
 
 // Everything else that is not a file or an API route is a real 404, so
 // missing pages and assets are not answered with the home page and a 200.
-app.get("*", (req, res) => {
+app.get("/{*splat}", (req, res) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/ext/")) {
     return res.status(404).json({ error: "API endpoint not found" });
   }
@@ -2263,9 +2261,11 @@ app.get("*", (req, res) => {
 });
 
 // Global error handler
+// Client errors (a malformed or oversized JSON body) keep their 4xx status.
 app.use((err, req, res, next) => {
-  console.error("Server error:", err.message);
-  res.status(500).json({ error: "Internal server error" });
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  if (status === 500) console.error("Server error:", err.message);
+  res.status(status).json({ error: status === 500 ? "Internal server error" : err.message });
 });
 
 // Start server
