@@ -4,6 +4,7 @@ const axios = require("axios");
 const Block = require("./models/Block");
 const Transaction = require("./models/Transaction");
 const Stats = require("./models/Stats");
+const { stampsOf } = require("./stamps");
 
 // S256 RPC configuration
 const RPC_USER = process.env.RPC_USER || "user";
@@ -143,11 +144,13 @@ async function syncBlock(height) {
         txData.vin = await fetchPrevouts(txData.vin);
       }
 
-      // Save transaction
+      // Save transaction (with the hashes it timestamps, if any)
+      const stamps = stampsOf(txData);
       await Transaction.findOneAndUpdate(
         { txid: txData.txid },
         {
           ...txData,
+          ...(stamps.length ? { stamps } : {}),
           blockheight: height,
           blockhash: blockHash,
           isOrphan: false, // Ensure it's not marked as orphan if we're re-syncing

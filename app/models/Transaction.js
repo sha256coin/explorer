@@ -43,6 +43,13 @@ const transactionSchema = new mongoose.Schema({
     scriptPubKey: mongoose.Schema.Types.Mixed
   }],
   hex: String,
+  // SHA-256 hashes timestamped by this transaction (see app/stamps.js). Left
+  // out entirely (not an empty array) on ordinary transactions, so the sparse
+  // index below only holds the few transactions that carry a stamp.
+  stamps: {
+    type: [String],
+    default: undefined
+  },
   createdAt: {
     type: Date,
     default: Date.now
@@ -58,5 +65,6 @@ transactionSchema.index({ time: -1 });
 transactionSchema.index({ 'vout.scriptPubKey.address': 1 });
 transactionSchema.index({ 'vin.prevout.scriptPubKey.address': 1 });
 transactionSchema.index({ 'vin.txid': 1 });
+transactionSchema.index({ stamps: 1 }, { sparse: true });
 
 module.exports = mongoose.model('Transaction', transactionSchema);

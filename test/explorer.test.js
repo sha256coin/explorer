@@ -17,7 +17,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const mongoose = require('mongoose');
-const { startFakeNode, ADDRESSES, sha } = require('./helpers/fakeNode');
+const { startFakeNode, ADDRESSES, STAMPS, sha } = require('./helpers/fakeNode');
 
 const ROOT = path.join(__dirname, '..');
 const GOLDEN = path.join(__dirname, 'golden', 'api.json');
@@ -154,10 +154,48 @@ test('sync stores the chain, prevouts and a reorg', async () => {
   assert.equal(payment.blockheight, 3);
   assert.equal(payment.vin[0].prevout.value, 100);
   assert.equal(payment.vin[0].prevout.scriptPubKey.address, ADDRESSES.alice);
-  assert.equal(await Transaction.countDocuments(), 8);
+  // 7 coinbases (0-5 plus the orphaned 5a), the payment and three stamps
+  assert.equal(await Transaction.countDocuments(), 11);
+
+  // Stamps are recorded with their transaction; ordinary transactions get no
+  // stamps field at all, so the sparse index stays small.
+  const stamp = await Transaction.findOne({ txid: sha('stamp-a-1') }).lean();
+  assert.deepEqual(stamp.stamps, [STAMPS.fileA]);
+  assert.equal('stamps' in payment, false);
+  const indexes = await Transaction.collection.indexes();
+  assert.ok(indexes.some((i) => i.key.stamps === 1 && i.sparse), 'sparse index on stamps');
 
   assert.match(syncLogs[1], /Reorg detected at height 5/);
   assert.deepEqual([...node.unknown], [], 'the fake node was asked for a method it does not know');
+});
+
+test('stamp lookup: earliest stamp wins, orphaned stamps and bad hashes are not found', async () => {
+  let res = await get(`/api/stamp/${STAMPS.fileA.toUpperCase()}`);
+  assert.equal(res.status, 200);
+  const blocks = chain().blocks;
+  assert.deepEqual(await res.json(), {
+    hash: STAMPS.fileA,
+    found: true,
+    count: 2,
+    txid: sha('stamp-a-1'),
+    blockheight: 4,
+    blockhash: blocks[4].hash,
+    blocktime: blocks[4].time,
+    mediantime: blocks[4].mediantime,
+    confirmations: 2, // Stats says the tip is block 5
+  });
+
+  // FILE_B was only stamped in block 5a, which the reorg orphaned
+  res = await get(`/api/stamp/${STAMPS.fileB}`);
+  assert.deepEqual(await res.json(), { hash: STAMPS.fileB, found: false });
+
+  res = await get(`/api/stamp/${sha('never-stamped')}`);
+  assert.deepEqual(await res.json(), { hash: sha('never-stamped'), found: false });
+
+  for (const bad of ['abc', 'z'.repeat(64), `${STAMPS.fileA}00`]) {
+    res = await get(`/api/stamp/${bad}`);
+    assert.equal(res.status, 400, bad);
+  }
 });
 
 test('price comes from the fixed NestEx answer; nothing else leaves the machine', async () => {

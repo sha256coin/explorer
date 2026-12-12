@@ -519,6 +519,51 @@ app.get("/api/tx/:txid", async (req, res) => {
   }
 });
 
+// Look up a timestamp (sha256coin.eu/timestamp) by the SHA-256 it records.
+// Only transactions in mined blocks of the current chain count; orphaned
+// blocks are ignored. When the same hash was stamped more than once, the
+// earliest stamp is the proof and `count` says how many there are.
+app.get("/api/stamp/:hash", async (req, res) => {
+  try {
+    const hash = String(req.params.hash).toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(hash)) {
+      return res
+        .status(400)
+        .json({ error: "The hash must be 64 hexadecimal characters (a SHA-256)" });
+    }
+
+    const stamps = await Transaction.find({ stamps: hash, isOrphan: false })
+      .select("txid blockhash blockheight")
+      .sort({ blockheight: 1 })
+      .limit(50)
+      .lean();
+    if (stamps.length === 0) {
+      return res.json({ hash, found: false });
+    }
+
+    const first = stamps[0];
+    const block = await Block.findOne({ hash: first.blockhash })
+      .select("time mediantime")
+      .lean();
+    const latestStats = await Stats.findOne().sort({ timestamp: -1 }).lean();
+
+    res.json({
+      hash,
+      found: true,
+      count: stamps.length,
+      txid: first.txid,
+      blockheight: first.blockheight,
+      blockhash: first.blockhash,
+      blocktime: block ? block.time : null,
+      mediantime: block ? block.mediantime : null,
+      confirmations: latestStats ? latestStats.blocks - first.blockheight + 1 : null,
+    });
+  } catch (error) {
+    console.error("Error looking up stamp:", error);
+    res.status(500).json({ error: "Stamp lookup failed" });
+  }
+});
+
 // Get mempool (unconfirmed transactions)
 app.get("/api/mempool", async (req, res) => {
   try {

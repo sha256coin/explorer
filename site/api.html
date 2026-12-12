@@ -512,6 +512,39 @@
             <pre>curl <a href="https://explorer.sha256coin.eu/api/mempool" class="code-link" target="_blank">https://explorer.sha256coin.eu/api/mempool</a></pre>
           </div>
         </div>
+
+        <div class="endpoint">
+          <div class="endpoint-header">
+            <span class="method">GET</span>
+            <span class="endpoint-path">/api/stamp/:hash</span>
+          </div>
+          <div class="endpoint-description">
+            Looks up an S256 timestamp (made on <a href="https://sha256coin.eu/timestamp" class="code-link" target="_blank">sha256coin.eu/timestamp</a>) by the SHA-256 of the file.
+            Only stamps in mined blocks of the current chain are found. If the same hash was stamped more than once,
+            the earliest stamp is returned and <code>count</code> says how many exist. Answers
+            <code>{"hash": ..., "found": false}</code> when there is none.
+          </div>
+          <table class="param-table">
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="param-name">hash</span></td>
+                <td>string</td>
+                <td>SHA-256 of the file, 64 hexadecimal characters</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="code-header">Example Request:</div>
+          <div class="code-block">
+            <pre>curl https://explorer.sha256coin.eu/api/stamp/&lt;sha256-of-your-file&gt;</pre>
+          </div>
+        </div>
       </div>
 
       <!-- Addresses -->

@@ -21,6 +21,29 @@ const out = (n, value, address) => ({
   scriptPubKey: { asm: `0 ${sha(address).slice(0, 40)}`, hex: `0014${sha(address).slice(0, 40)}`, address, type: 'witness_v0_keyhash' },
 });
 
+// Hashes of two "files" stamped on the fake chain (see app/stamps.js):
+// FILE_A in block 4 and again in tip 5b, FILE_B only in tip 5a, which the
+// reorg orphans.
+const STAMPS = { fileA: sha('stamped-file-a'), fileB: sha('stamped-file-b') };
+
+function stampTx(name, spent, hash) {
+  const txid = sha(name);
+  return {
+    txid,
+    hash: sha(`${name}-wtx`),
+    version: 2,
+    size: 200,
+    vsize: 119,
+    weight: 476,
+    locktime: 0,
+    vin: [{ txid: spent, vout: 0, scriptSig: { asm: '', hex: '' }, txinwitness: ['3044ee', '02ff'], sequence: 4294967293 }],
+    vout: [
+      { value: 0, n: 0, scriptPubKey: { asm: `OP_RETURN 5332353601${hash}`, hex: `6a255332353601${hash}`, type: 'nulldata' } },
+      out(1, 99.9999, ADDRESSES.minerA),
+    ],
+  };
+}
+
 function coinbase(height, variant, address) {
   const txid = sha(`coinbase-${height}-${variant}`);
   return {
@@ -62,6 +85,9 @@ function buildChain(variant = 'a') {
         vout: [out(0, 60, ADDRESSES.bob), out(1, 39.9999, ADDRESSES.alice)],
       });
     }
+    if (h === 4) blockTxs.push(stampTx('stamp-a-1', sha('coinbase-0-a'), STAMPS.fileA));
+    if (h === TIP && variant === 'b') blockTxs.push(stampTx('stamp-a-2', sha('coinbase-4-a'), STAMPS.fileA));
+    if (h === TIP && variant === 'a') blockTxs.push(stampTx('stamp-b', sha('coinbase-3-a'), STAMPS.fileB));
     for (const tx of blockTxs) txs.set(tx.txid, tx);
     blocks.push({
       hash: sha(`block-${h}-${v}`),
@@ -175,4 +201,4 @@ function startFakeNode() {
   })));
 }
 
-module.exports = { startFakeNode, buildChain, ADDRESSES, sha };
+module.exports = { startFakeNode, buildChain, ADDRESSES, STAMPS, sha };

@@ -740,6 +740,11 @@ async function showTransactionDetails(txid) {
                   ? `<div class="tx-io-message"><span class="tx-io-message-label">Message:</span><span class="tx-io-message-text">"${escapeHtml(opReturn.text)}"</span></div>`
                   : ""
               }
+              ${
+                opReturn && opReturn.kind === "stamp"
+                  ? `<div class="tx-io-message"><span class="tx-io-message-label">S256 timestamp:</span><span class="tx-io-message-text">SHA-256 ${opReturn.hash} <a href="https://sha256coin.eu/timestamp?hash=${opReturn.hash}" target="_blank" rel="noopener">verify a file</a></span></div>`
+                  : ""
+              }
               ${output.scriptPubKey.type === "nonstandard" ? '<div class="badge-nonstandard">⚠️ Non-Standard / Unspendable</div>' : ""}
             </div>
           `;
@@ -887,6 +892,11 @@ async function showTransactionModal(txid) {
               ${
                 opReturn && opReturn.kind === "text"
                   ? `<div class="tx-io-message"><span class="tx-io-message-label">Message:</span><span class="tx-io-message-text">"${escapeHtml(opReturn.text)}"</span></div>`
+                  : ""
+              }
+              ${
+                opReturn && opReturn.kind === "stamp"
+                  ? `<div class="tx-io-message"><span class="tx-io-message-label">S256 timestamp:</span><span class="tx-io-message-text">SHA-256 ${opReturn.hash} <a href="https://sha256coin.eu/timestamp?hash=${opReturn.hash}" target="_blank" rel="noopener">verify a file</a></span></div>`
                   : ""
               }
               ${output.scriptPubKey.type === "nonstandard" ? '<div class="badge-nonstandard">⚠️ Non-Standard / Unspendable</div>' : ""}
@@ -1554,6 +1564,12 @@ function decodeOpReturn(asm) {
   // BIP141 witness commitment marker: 0xaa21a9ed
   if (hexData.toLowerCase().startsWith("aa21a9ed")) {
     return { kind: "segwit" };
+  }
+
+  // S256 timestamp (sha256coin.eu/timestamp): "S256" + version 01 + a SHA-256
+  const stamp = /^5332353601([0-9a-f]{64})$/.exec(hexData.toLowerCase());
+  if (stamp) {
+    return { kind: "stamp", hash: stamp[1] };
   }
 
   let text = "";
