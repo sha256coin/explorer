@@ -2134,8 +2134,8 @@
     "status": 200,
     "type": "text/plain; charset=utf-8",
     "body": {
-      "sha256": "fa2c3d6851a55cf1b4fd6c23610cc353dd0c501ceb7f6f9c77640f6354a66628",
-      "bytes": 91
+      "sha256": "60133ccbb27eee945ceaabf106c3f1f3787fe1d18f310e81cc6d41665c5ef719",
+      "bytes": 177
     }
   },
   "/sitemap.xml": {

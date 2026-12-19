@@ -1,3 +1,8 @@
 User-agent: *
 Disallow: /node_modules/
+Disallow: /block/
+Disallow: /tx/
+Disallow: /address/
+Disallow: /api/
+Disallow: /S256:
 Sitemap: https://explorer.sha256coin.eu/sitemap.xml
