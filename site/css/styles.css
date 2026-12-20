@@ -525,6 +525,12 @@ tbody tr:last-child td {
   word-break: break-all;
 }
 
+/* Sentences (not hashes) in a detail row: wrap between words */
+.detail-value.detail-text {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 .detail-value.clickable {
   color: var(--primary);
   cursor: pointer;

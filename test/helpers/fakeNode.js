@@ -158,6 +158,10 @@ function startFakeNode() {
     getnetworkinfo: () => ({ version: 310000, subversion: '/S256:3.1.0/', connections: 8 }),
     getmininginfo: () => ({ blocks: chain.tip, difficulty: 2, networkhashps: 123456789, next: { difficulty: 2.5 } }),
     getmempoolinfo: () => ({ size: 1, bytes: 222 }),
+    getmempoolentry: ([txid]) => {
+      if (txid !== chain.mempoolTx.txid) throw Object.assign(new Error('Transaction not in mempool'), { code: -5 });
+      return { vsize: 141, weight: 561, time: 1796006500, height: chain.tip, fees: { base: 0.0002 } };
+    },
     getrawmempool: ([verbose]) => (verbose
       ? { [chain.mempoolTx.txid]: { vsize: 141, weight: 561, time: 1796006500, fees: { base: 0.0002 } } }
       : [chain.mempoolTx.txid]),

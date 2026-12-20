@@ -454,11 +454,39 @@ app.get("/api/block/:hashOrHeight", async (req, res) => {
   }
 });
 
+// A transaction the node has accepted but no block holds yet (e.g. a faucet
+// payment a few seconds old). The database only has mined transactions, so
+// ask the node's mempool. Returns null when the node does not know the txid,
+// when it is malformed, or when the node cannot be reached.
+const TXID_RE = /^[a-fA-F0-9]{64}$/;
+async function findMempoolTx(txid) {
+  if (!TXID_RE.test(txid)) return null;
+  try {
+    const entry = await rpcCall("getmempoolentry", [txid]);
+    if (!entry) return null;
+    const raw = await rpcCall("getrawtransaction", [txid, true]);
+    if (!raw) return null;
+    return {
+      ...raw,
+      mempool: true,
+      confirmations: 0,
+      time: entry.time,
+      fees: entry.fees,
+    };
+  } catch (err) {
+    // "Upstream RPC error" = the node answered: not in the mempool (or mined
+    // in between). Anything else is logged by rpcCall already.
+    return null;
+  }
+}
+
 // Get transaction by txid
 app.get("/api/tx/:txid", async (req, res) => {
   try {
     const txid = req.params.txid;
-    const tx = await Transaction.findOne({ txid }).lean();
+    const tx =
+      (await Transaction.findOne({ txid }).lean()) ||
+      (await findMempoolTx(txid));
 
     if (!tx) {
       return res.status(404).json({ error: "Transaction not found" });
@@ -497,11 +525,19 @@ app.get("/api/tx/:txid", async (req, res) => {
               .select("vout")
               .lean();
 
-            if (prevTx && prevTx.vout && prevTx.vout[input.vout]) {
+            const parent =
+              prevTx ||
+              (tx.mempool && TXID_RE.test(input.txid)
+                ? await rpcCall("getrawtransaction", [input.txid, true]).catch(
+                    () => null,
+                  )
+                : null);
+
+            if (parent && parent.vout && parent.vout[input.vout]) {
               // Add the prevout data (the output being spent)
               tx.vin[i].prevout = {
-                value: prevTx.vout[input.vout].value,
-                scriptPubKey: prevTx.vout[input.vout].scriptPubKey,
+                value: parent.vout[input.vout].value,
+                scriptPubKey: parent.vout[input.vout].scriptPubKey,
               };
             }
           } catch (err) {
@@ -759,6 +795,12 @@ app.get("/api/search/:query", searchLimiter, async (req, res) => {
     const tx = await Transaction.findOne({ txid: query }).lean();
     if (tx) {
       return res.json({ type: "transaction", data: tx });
+    }
+
+    // Try as a transaction still waiting in the node's mempool
+    const mempoolTx = await findMempoolTx(query);
+    if (mempoolTx) {
+      return res.json({ type: "transaction", data: mempoolTx });
     }
 
     // Try as address (find transactions)

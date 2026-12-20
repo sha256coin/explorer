@@ -1095,6 +1095,61 @@
       "error": "Transaction not found"
     }
   },
+  "/api/tx/efafb6af92234cf6fe3be8b7ef68cb1701d3f460e198b083d37958c7fb7fec65": {
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": {
+      "txid": "efafb6af92234cf6fe3be8b7ef68cb1701d3f460e198b083d37958c7fb7fec65",
+      "hash": "d4dc4923af44821de16e9cc4958d0b2352005eb54df1ca68c9fe564c447dc8d4",
+      "version": 2,
+      "size": 222,
+      "vsize": 141,
+      "weight": 561,
+      "locktime": 5,
+      "vin": [
+        {
+          "txid": "3d8a3c80154e845d763ffbd970d5bac56f395273c05ea771e491d97c8874f997",
+          "vout": 0,
+          "scriptSig": {
+            "asm": "",
+            "hex": ""
+          },
+          "txinwitness": [
+            "3044cc",
+            "02dd"
+          ],
+          "sequence": 4294967293,
+          "prevout": {
+            "value": 100,
+            "scriptPubKey": {
+              "asm": "0 825684d47799747b00b639308d3f3c63fbbc6657",
+              "hex": "0014825684d47799747b00b639308d3f3c63fbbc6657",
+              "address": "s21qminerazzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzza",
+              "type": "witness_v0_keyhash"
+            }
+          }
+        }
+      ],
+      "vout": [
+        {
+          "value": 99.9998,
+          "n": 0,
+          "scriptPubKey": {
+            "asm": "0 9e21b7b756399d2388bbd47df327a24aede69efc",
+            "hex": "00149e21b7b756399d2388bbd47df327a24aede69efc",
+            "address": "s21qcarolzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "type": "witness_v0_keyhash"
+          }
+        }
+      ],
+      "mempool": true,
+      "confirmations": 0,
+      "time": 1796006500,
+      "fees": {
+        "base": 0.0002
+      }
+    }
+  },
   "/api/mempool": {
     "status": 200,
     "type": "application/json; charset=utf-8",
@@ -1284,6 +1339,55 @@
         ],
         "vsize": 141,
         "weight": 561
+      }
+    }
+  },
+  "/api/search/efafb6af92234cf6fe3be8b7ef68cb1701d3f460e198b083d37958c7fb7fec65": {
+    "status": 200,
+    "type": "application/json; charset=utf-8",
+    "body": {
+      "type": "transaction",
+      "data": {
+        "txid": "efafb6af92234cf6fe3be8b7ef68cb1701d3f460e198b083d37958c7fb7fec65",
+        "hash": "d4dc4923af44821de16e9cc4958d0b2352005eb54df1ca68c9fe564c447dc8d4",
+        "version": 2,
+        "size": 222,
+        "vsize": 141,
+        "weight": 561,
+        "locktime": 5,
+        "vin": [
+          {
+            "txid": "3d8a3c80154e845d763ffbd970d5bac56f395273c05ea771e491d97c8874f997",
+            "vout": 0,
+            "scriptSig": {
+              "asm": "",
+              "hex": ""
+            },
+            "txinwitness": [
+              "3044cc",
+              "02dd"
+            ],
+            "sequence": 4294967293
+          }
+        ],
+        "vout": [
+          {
+            "value": 99.9998,
+            "n": 0,
+            "scriptPubKey": {
+              "asm": "0 9e21b7b756399d2388bbd47df327a24aede69efc",
+              "hex": "00149e21b7b756399d2388bbd47df327a24aede69efc",
+              "address": "s21qcarolzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "type": "witness_v0_keyhash"
+            }
+          }
+        ],
+        "mempool": true,
+        "confirmations": 0,
+        "time": 1796006500,
+        "fees": {
+          "base": 0.0002
+        }
       }
     }
   },
@@ -2062,7 +2166,7 @@
     "status": 404,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "26f76035b321094cc7b6ece2b59cfba83bf655e68a149d782d4128400a833dd0",
+      "sha256": "16eda34f588843ac94000d50e5b4fdbd5e1bd8d56ab1e2c391c867e871452676",
       "bytes": 8627
     }
   },
@@ -2078,39 +2182,39 @@
     "status": 200,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "e23253ec51ffd46f6f1eb6e8219f47fc18cd1be9d5c11d9cfe1abb718f112fd5",
-      "bytes": 19121
+      "sha256": "ff2fd7719cc124bca8b255db125003d7b15080890285d549ae50e61d882b36dd",
+      "bytes": 19381
     }
   },
   "/block/e81bca544d332956552d5dee6ccf783c7ec41bb29b9f4de25b7b92a9c2d5f423": {
     "status": 200,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "e23253ec51ffd46f6f1eb6e8219f47fc18cd1be9d5c11d9cfe1abb718f112fd5",
-      "bytes": 19121
+      "sha256": "ff2fd7719cc124bca8b255db125003d7b15080890285d549ae50e61d882b36dd",
+      "bytes": 19381
     }
   },
   "/tx/e5ac00794d513032ea98877f82a62b7665019863d8c957bf3bedab0310975e89": {
     "status": 200,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "e23253ec51ffd46f6f1eb6e8219f47fc18cd1be9d5c11d9cfe1abb718f112fd5",
-      "bytes": 19121
+      "sha256": "ff2fd7719cc124bca8b255db125003d7b15080890285d549ae50e61d882b36dd",
+      "bytes": 19381
     }
   },
   "/address/s21qalicezzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz": {
     "status": 200,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "e23253ec51ffd46f6f1eb6e8219f47fc18cd1be9d5c11d9cfe1abb718f112fd5",
-      "bytes": 19121
+      "sha256": "ff2fd7719cc124bca8b255db125003d7b15080890285d549ae50e61d882b36dd",
+      "bytes": 19381
     }
   },
   "/block/e81bca544d332956552d5dee6ccf783c7ec41bb29b9f4de25b7b92a9c2d5f423/extra": {
     "status": 404,
     "type": "text/html; charset=utf-8",
     "body": {
-      "sha256": "26f76035b321094cc7b6ece2b59cfba83bf655e68a149d782d4128400a833dd0",
+      "sha256": "16eda34f588843ac94000d50e5b4fdbd5e1bd8d56ab1e2c391c867e871452676",
       "bytes": 8627
     }
   },
@@ -2118,8 +2222,8 @@
     "status": 200,
     "type": "text/css; charset=utf-8",
     "body": {
-      "sha256": "c43c81b9527cd6fd730ac1cad304d44b98fbd97d91de88c71774d42d3adbdb80",
-      "bytes": 36239
+      "sha256": "967bb385db499c1da1828e4b21f5ddc40d301dfa6c0dca8d89d25bd616633cc4",
+      "bytes": 36384
     }
   },
   "/static/leaflet.js": {

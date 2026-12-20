@@ -607,8 +607,13 @@ async function showBlockDetails(hashOrHeight) {
   }
 }
 
+// While an unconfirmed (mempool) transaction is shown, look again every 30 s
+// so the page switches to the block details by itself once it is mined.
+let mempoolRefreshTimer = null;
+
 // Show transaction details in dedicated section (for direct links)
 async function showTransactionDetails(txid) {
+  clearTimeout(mempoolRefreshTimer);
   try {
     const response = await fetch(`${API_BASE}/api/tx/${txid}`);
     const tx = await response.json();
@@ -616,6 +621,14 @@ async function showTransactionDetails(txid) {
     if (tx.error) {
       showError(tx.error);
       return;
+    }
+
+    if (tx.mempool) {
+      mempoolRefreshTimer = setTimeout(() => {
+        if (window.location.pathname === `/tx/${tx.txid}`) {
+          showTransactionDetails(tx.txid);
+        }
+      }, 30000);
     }
 
     // Update URL to /tx/:txid for bookmarking/sharing
@@ -630,6 +643,14 @@ async function showTransactionDetails(txid) {
         <div class="detail-label">Transaction ID:</div>
         <div class="detail-value">${tx.txid}</div>
       </div>
+      ${
+        tx.mempool
+          ? `
+      <div class="detail-row">
+        <div class="detail-label">Status:</div>
+        <div class="detail-value detail-text">Unconfirmed (in mempool): it will be in the next block. This page updates by itself.</div>
+      </div>`
+          : `
       <div class="detail-row">
         <div class="detail-label">Block Hash:</div>
         <div class="detail-value clickable" data-action="showBlockDetails" data-args="${daArgs(tx.blockhash)}">${truncateHash(tx.blockhash)}</div>
@@ -637,7 +658,8 @@ async function showTransactionDetails(txid) {
       <div class="detail-row">
         <div class="detail-label">Block Height:</div>
         <div class="detail-value">${tx.blockheight || "Pending"}</div>
-      </div>
+      </div>`
+      }
       <div class="detail-row">
         <div class="detail-label">Confirmations:</div>
         <div class="detail-value">${
