@@ -378,6 +378,110 @@ test('wallet history: bad requests are refused, and no address reaches the log',
   assert.equal((await history({ addresses: [UNUSED] })).headers.get('ratelimit-limit'), '1000');
 });
 
+test('wallet history: no database query holds more than one address', async () => {
+  // MongoDB writes slow queries to its log word for word. The profiler records
+  // every query the same way, slow or not.
+  const { db } = mongoose.connection;
+  const all = [ADDRESSES.alice, ADDRESSES.bob, ADDRESSES.minerA, UNUSED];
+  await db.command({ profile: 2 });
+  try {
+    assert.equal((await history({ addresses: all })).status, 200);
+  } finally {
+    await db.command({ profile: 0 });
+  }
+  const queries = (await db.collection('system.profile').find().toArray()).map((q) => JSON.stringify(q));
+  const mentioned = queries.map((q) => all.filter((a) => q.includes(a)).length);
+  assert.equal(mentioned.filter((n) => n === 1).length, 2 * all.length, 'the profiler saw the lookups');
+  assert.equal(Math.max(...mentioned), 1);
+});
+
+test('the sender data check finds what is missing, and changes nothing', async () => {
+  const script = fs.readFileSync(path.join(ROOT, 'tools', 'check-sender-data.js'));
+  // Through stdin, as it runs on the server.
+  const check = () => new Promise((resolve) => {
+    const child = spawn(process.execPath, ['-'], { cwd: ROOT, env: env() });
+    let out = '';
+    child.stdout.on('data', (c) => (out += c));
+    child.stderr.on('data', (c) => (out += c));
+    child.once('exit', (code) => resolve({ code, out }));
+    child.stdin.end(script);
+  });
+  const txs = mongoose.connection.db.collection('transactions');
+  const before = await txs.find().sort({ _id: 1 }).toArray();
+  let result = await check();
+  assert.equal(result.code, 0, result.out);
+  assert.match(result.out, /RESULT: complete/);
+  assert.deepEqual(await txs.find().sort({ _id: 1 }).toArray(), before);
+
+  const payment = before.find((t) => t.txid === PAYMENT);
+  const cases = [
+    [{ $unset: { 'vin.0.prevout': '' } }, 'inputs without sender data'],
+    [{ $unset: { 'vin.0.prevout.value': '' } }, 'inputs with incomplete sender data'],
+    [{ $set: { 'vin.0.prevout.scriptPubKey.address': ADDRESSES.bob } }, 'inputs that differ from the output they spend'],
+    [{ $set: { isOrphan: true } }, 'transactions of a block that are missing'],
+  ];
+  try {
+    for (const [change, found] of cases) {
+      await txs.updateOne({ _id: payment._id }, change);
+      result = await check();
+      assert.equal(result.code, 1, result.out);
+      assert.match(result.out, new RegExp(`GAP  ${found}: 1\n +${PAYMENT}`));
+      await txs.replaceOne({ _id: payment._id }, payment);
+    }
+  } finally {
+    await txs.replaceOne({ _id: payment._id }, payment);
+  }
+});
+
+// ---- Whose requests are counted ----------------------------------------------
+
+test('rate limits count the visitor, behind nginx alone and behind Cloudflare', async () => {
+  // The default setting, not the TRUST_PROXY=1 of the other tests.
+  const port = await freePort();
+  const own = await run('server-mongodb.js', port, 'Explorer API running', { TRUST_PROXY: '' });
+  try {
+    // What is left for the visitor nginx reports with this header.
+    const left = async (forwarded, headers = {}) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/price`, {
+        headers: { 'x-forwarded-for': forwarded, ...headers },
+      });
+      return Number(res.headers.get('ratelimit-remaining'));
+    };
+    const CF = '104.16.0.1';
+    const CF6 = '2606:4700::1';
+
+    // nginx alone: the last address is whoever connected.
+    assert.equal(await left('198.51.100.1'), 999);
+    assert.equal(await left('198.51.100.1'), 998);
+    assert.equal(await left('198.51.100.2'), 999, 'another visitor');
+
+    // Through Cloudflare: the visitor in front of it, not Cloudflare.
+    assert.equal(await left(`198.51.100.1, ${CF}`), 997, 'the same visitor');
+    assert.equal(await left(`198.51.100.3, ${CF}`), 999, 'another visitor, same Cloudflare address');
+    assert.equal(await left(`198.51.100.3, ${CF6}`), 998, 'Cloudflare over IPv6');
+
+    // Made up by the visitor: not believed, with or without Cloudflare.
+    assert.equal(await left('203.0.113.1, 198.51.100.4'), 999);
+    assert.equal(await left('203.0.113.2, 198.51.100.4'), 998);
+    assert.equal(await left(`${CF}, 198.51.100.4`), 997);
+    assert.equal(await left(`203.0.113.3, 198.51.100.4, ${CF}`), 996);
+    assert.equal(await left('198.51.100.4', { 'cf-connecting-ip': '203.0.113.4' }), 995);
+
+    // The wallet limit: 60 a minute for each visitor.
+    const wallet = async (forwarded) => (await fetch(`http://127.0.0.1:${port}/api/wallet/history`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': forwarded },
+      body: JSON.stringify({ addresses: [UNUSED] }),
+    })).status;
+    const many = await Promise.all(Array.from({ length: 60 }, () => wallet(`198.51.100.5, ${CF}`)));
+    assert.ok(many.every((status) => status === 200));
+    assert.equal(await wallet(`198.51.100.5, ${CF}`), 429);
+    assert.equal(await wallet(`198.51.100.6, ${CF}`), 200, 'everybody else goes on');
+  } finally {
+    own.child.kill('SIGTERM');
+  }
+});
+
 // ---- Recorded answers --------------------------------------------------------
 
 const h = (n) => chain().blocks[n].hash;

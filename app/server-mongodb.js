@@ -20,7 +20,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY
   ? /^\d+$/.test(process.env.TRUST_PROXY)
     ? Number.parseInt(process.env.TRUST_PROXY, 10)
     : process.env.TRUST_PROXY
-  : 1;
+  : require("./trustedProxies");
 const CORS_ORIGINS = process.env.CORS_ORIGINS;
 const MAX_RECENT_BLOCKS = 100;
 const MAX_RECENT_TXS = 100;
@@ -76,7 +76,7 @@ async function rpcCall(method, params = []) {
   }
 }
 
-// Trust proxy - fixes rate limiter when behind nginx/cloudflare
+// The rate limiters count visitors, not nginx or Cloudflare (trustedProxies.js)
 app.set("trust proxy", TRUST_PROXY);
 
 // Security Middleware

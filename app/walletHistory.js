@@ -37,13 +37,37 @@ function parseRequest(body) {
   return { addresses: [...new Set(addresses)], offset, limit };
 }
 
-// One indexed lookup per address that stops at the first match, so an address
-// with thousands of transactions costs no more than an unused one.
-async function seenIn(field, addresses) {
-  const found = await Promise.all(
-    addresses.map((a) => Transaction.exists({ [field]: a, isOrphan: false })),
-  );
-  return addresses.filter((_, i) => found[i]);
+// One indexed lookup per address and direction, some at a time. Never one query
+// with the whole list: MongoDB writes slow queries to its log word for word,
+// and the list describes one wallet.
+const LOOKUPS_AT_ONCE = 16;
+
+async function lookUp(addresses) {
+  const used = new Set();
+  const spent = new Set();
+  const heights = new Map(); // _id -> block height, each transaction once
+  const jobs = addresses.flatMap((a) => [[IN, a, used], [OUT, a, spent]]);
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const [field, address, seen] = jobs[next++];
+      const found = await Transaction.find({ [field]: address, isOrphan: false })
+        .select("blockheight")
+        .lean();
+      if (found.length) seen.add(address);
+      for (const t of found) heights.set(String(t._id), t.blockheight);
+    }
+  };
+  await Promise.all(Array.from({ length: LOOKUPS_AT_ONCE }, worker));
+  return {
+    used: addresses.filter((a) => used.has(a)),
+    spent: addresses.filter((a) => spent.has(a)),
+    // Newest first. _id as well: transactions of one block must not change
+    // places between pages.
+    ids: [...heights]
+      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1))
+      .map(([id]) => id),
+  };
 }
 
 function summarize(tx, own, height, blockTime) {
@@ -73,25 +97,13 @@ function summarize(tx, own, height, blockTime) {
 }
 
 async function walletHistory({ addresses, offset, limit }) {
-  const mine = {
-    isOrphan: false,
-    $or: [{ [IN]: { $in: addresses } }, { [OUT]: { $in: addresses } }],
-  };
-  const [used, spent, total, page, tip] = await Promise.all([
-    seenIn(IN, addresses),
-    seenIn(OUT, addresses),
-    Transaction.countDocuments(mine),
-    // _id as well: transactions of one block must not change places between pages.
-    Transaction.find(mine)
-      .select("_id")
-      .sort({ blockheight: -1, _id: -1 })
-      .skip(offset)
-      .limit(limit)
-      .lean(),
+  const [{ used, spent, ids }, tip] = await Promise.all([
+    lookUp(addresses),
     Block.findOne({ isOrphan: false }).sort({ height: -1 }).select("height").lean(),
   ]);
+  const page = ids.slice(offset, offset + limit);
 
-  const docs = await Transaction.find({ _id: { $in: page.map((t) => t._id) } })
+  const docs = await Transaction.find({ _id: { $in: page } })
     .select("txid blockheight time blocktime vin.coinbase vin.prevout vout")
     .lean();
   const blocks = await Block.find({
@@ -106,12 +118,12 @@ async function walletHistory({ addresses, offset, limit }) {
   const own = new Set(addresses);
   const height = tip ? tip.height : 0;
   return {
-    total,
+    total: ids.length,
     height,
     used,
     spent,
     transactions: page
-      .map((t) => byId.get(String(t._id)))
+      .map((id) => byId.get(id))
       .filter(Boolean)
       .map((tx) => summarize(tx, own, height, blockTimes.get(tx.blockheight))),
   };
