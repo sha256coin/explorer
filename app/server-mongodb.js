@@ -10,6 +10,7 @@ const geoip = require("geoip-lite");
 const Block = require("./models/Block");
 const Transaction = require("./models/Transaction");
 const Stats = require("./models/Stats");
+const { parseRequest, walletHistory } = require("./walletHistory");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -149,6 +150,12 @@ const searchLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
   limit: 20, // Limit searches to 20 per minute
   message: "Too many search requests, please slow down.",
+});
+
+const walletLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minute
+  limit: 60, // a wallet refresh needs one to three requests
+  message: "Too many wallet requests, please slow down.",
 });
 
 // Apply rate limiting to API routes
@@ -2207,6 +2214,19 @@ app.get("/ext/getaddresstxs/:address/:start/:limit", async (req, res) => {
   } catch (error) {
     console.error("Error getting address transactions:", error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+// History of all addresses of one wallet together (see walletHistory.js).
+// The addresses are never logged: together they would describe one wallet.
+app.post("/api/wallet/history", walletLimiter, async (req, res) => {
+  const request = parseRequest(req.body);
+  if (request.error) return res.status(400).json({ error: request.error });
+  try {
+    res.set("Cache-Control", "no-store").json(await walletHistory(request));
+  } catch (error) {
+    console.error("Error getting wallet history:", error.message);
+    res.status(500).json({ error: "Wallet history is not available right now" });
   }
 });
 

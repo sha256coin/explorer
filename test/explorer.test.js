@@ -305,6 +305,79 @@ test('a malformed or oversized JSON body is a client error, not a 500', async ()
   assert.equal(big.status, 413);
 });
 
+// ---- History of a wallet with several addresses -------------------------------
+
+const history = (body) => fetch(base + '/api/wallet/history', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+});
+const UNUSED = 's21qunusedzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz';
+
+test('wallet history: one entry per transaction, amounts of all addresses together', async () => {
+  // alice and bob as one wallet: the payment between them stays inside it.
+  let res = await history({ addresses: [ADDRESSES.alice, ADDRESSES.bob, UNUSED, ADDRESSES.alice] });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  const time = (n) => chain().blocks[n].time;
+  assert.deepEqual(await res.json(), {
+    total: 2,
+    height: 5,
+    used: [ADDRESSES.alice, ADDRESSES.bob],
+    spent: [ADDRESSES.alice],
+    transactions: [
+      { txid: PAYMENT, height: 3, confirmations: 3, timestamp: time(3), coinbase: false,
+        received: 9999990000, sent: 10000000000, fee: 10000, internal: true },
+      { txid: sha('coinbase-1-a'), height: 1, confirmations: 5, timestamp: time(1), coinbase: true,
+        received: 10000000000, sent: 0, fee: null, internal: false },
+    ],
+  });
+
+  // alice alone paid somebody else; bob alone only received.
+  res = await (await history({ addresses: [ADDRESSES.alice] })).json();
+  assert.deepEqual([res.transactions[0].received, res.transactions[0].sent, res.transactions[0].internal], [3999990000, 10000000000, false]);
+  res = await (await history({ addresses: [ADDRESSES.bob] })).json();
+  assert.deepEqual([res.total, res.used, res.spent], [1, [ADDRESSES.bob], []]);
+  assert.deepEqual([res.transactions[0].received, res.transactions[0].sent, res.transactions[0].internal], [6000000000, 0, false]);
+
+  res = await (await history({ addresses: [UNUSED] })).json();
+  assert.deepEqual(res, { total: 0, height: 5, used: [], spent: [], transactions: [] });
+});
+
+test('wallet history: pages do not overlap, orphaned blocks are left out', async () => {
+  const all = [ADDRESSES.minerA, ADDRESSES.minerB, ADDRESSES.alice];
+  const whole = await (await history({ addresses: all, limit: 100 })).json();
+  assert.equal(whole.total, whole.transactions.length);
+  assert.ok(!whole.transactions.some((t) => [sha('coinbase-5-a'), sha('stamp-b')].includes(t.txid)));
+  // A stamp pays only its own change and an OP_RETURN of 0.
+  assert.equal(whole.transactions.find((t) => t.txid === sha('stamp-a-1')).internal, true);
+
+  const paged = [];
+  for (let offset = 0; offset < whole.total; offset += 2) {
+    const page = await (await history({ addresses: all, offset, limit: 2 })).json();
+    assert.equal(page.total, whole.total);
+    paged.push(...page.transactions);
+  }
+  assert.deepEqual(paged, whole.transactions);
+});
+
+test('wallet history: bad requests are refused, and no address reaches the log', async () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => `s21q${String(i).padStart(38, 'z')}`);
+  assert.equal((await history({ addresses: many(2000) })).status, 200);
+  for (const bad of [
+    {}, { addresses: [] }, { addresses: ADDRESSES.alice }, { addresses: many(2001) },
+    { addresses: [{ $ne: null }] }, { addresses: ['xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz'] },
+    { addresses: [ADDRESSES.alice], offset: -1 }, { addresses: [ADDRESSES.alice], limit: 101 },
+    { addresses: [ADDRESSES.alice], limit: '5' }, '{not json', 'null',
+  ]) {
+    const res = await history(bad);
+    assert.equal(res.status, 400, JSON.stringify(bad).slice(0, 80));
+  }
+  assert.equal((await fetch(base + '/api/wallet/history')).status, 404);
+  assert.ok(!serverLog.includes(UNUSED), 'an address of a wallet was logged');
+  assert.equal((await history({ addresses: [UNUSED] })).headers.get('ratelimit-limit'), '1000');
+});
+
 // ---- Recorded answers --------------------------------------------------------
 
 const h = (n) => chain().blocks[n].hash;
