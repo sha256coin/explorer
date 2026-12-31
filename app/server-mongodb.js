@@ -913,18 +913,12 @@ async function buildAddressData(address) {
       .select("txid vin isOrphan")
       .lean();
 
-    console.log(
-      `Address ${address}: Found ${allTxsWithInputs.length} transactions with inputs referencing ${receivingTxIds.length} receiving txs, checking ${addressOutputs.size} address outputs`,
-    );
-
-    let matchedInputs = 0;
     allTxsWithInputs.forEach((tx) => {
       tx.vin.forEach((input) => {
         if (!input.coinbase && input.txid && input.vout !== undefined) {
           const outputRef = `${input.txid}:${input.vout}`;
           if (addressOutputs.has(outputRef)) {
             spendingTxIds.add(tx.txid);
-            matchedInputs++;
           }
           if (tx.isOrphan === false) {
             spentOutputs.add(outputRef);
@@ -932,10 +926,6 @@ async function buildAddressData(address) {
         }
       });
     });
-
-    console.log(
-      `Address ${address}: Matched ${matchedInputs} inputs spending address outputs, found ${spendingTxIds.size} spending transactions`,
-    );
   }
 
   // Step 3: Get full transaction details for all involved transactions
@@ -949,10 +939,6 @@ async function buildAddressData(address) {
   })
     .sort({ blockheight: -1 })
     .lean();
-
-  console.log(
-    `Address ${address}: Found ${receivingTxs.length} receiving txs, ${spendingTxIds.size} spending txs, ${transactions.length} total`,
-  );
 
   // Get current block height for coinbase maturity check
   const latestBlock = await Block.findOne().sort({ height: -1 });
@@ -1124,13 +1110,6 @@ async function buildAddressData(address) {
 
     return enrichedTx;
   });
-
-  const outgoingCount = enrichedTransactions.filter(
-    (tx) => tx.addressAmount.direction === "out",
-  ).length;
-  console.log(
-    `Address ${address}: enriched ${transactions.length} transactions, ${outgoingCount} outgoing, fetched ${prevTxMap.size} previous txs`,
-  );
 
   // Calculate received and sent from NET transaction amounts (matches what users see in transaction list)
   // Important: Exclude immature coinbase transactions (need > 200 confirmations)
