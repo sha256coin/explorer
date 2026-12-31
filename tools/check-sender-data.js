@@ -94,7 +94,11 @@ async function main() {
     }
   }
   report("transactions of a block that are missing", lost);
-  report("transactions in no valid block", [...txs.keys()].filter((id) => !listed.has(id)));
+  // A block that arrived during the check is not in the list of blocks yet.
+  report(
+    "transactions in no valid block",
+    [...txs.values()].filter((t) => !listed.has(t.txid) && t.blockheight <= tip).map((t) => t.txid),
+  );
 
   // 3. A random sample against the node.
   for (let i = paying.length - 1; i > 0; i--) {
